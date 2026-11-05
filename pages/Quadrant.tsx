@@ -37,10 +37,9 @@ const getQuadrant = (bv: number, f: number): Quadrant => {
   if (bv >= THRESHOLDS.QW_BV && f >= THRESHOLDS.QW_F) return 'qw';
   if (bv >= THRESHOLDS.SB_BV && f >= THRESHOLDS.SB_F_MIN && f < THRESHOLDS.SB_F_MAX) return 'sb';
   if (bv >= THRESHOLDS.TG_BV_MIN && bv < THRESHOLDS.TG_BV_MAX && f >= THRESHOLDS.TG_F) return 'tg';
-  // Scores between the rules above used to fall into Low Priority; Low Priority is only BV < 40% AND F < 60%.
+  // Scores between the rules above used to fall into Low Priority. Low Priority is now BV < 75% AND F < 60%.
   if (bv >= THRESHOLDS.SB_BV) return 'sb';          // BV 75–84% with F ≥ 75%, or BV ≥ 75% with F < 60%
-  if (bv >= THRESHOLDS.TG_BV_MIN) return 'tg';      // BV 40–74% with F < 75%
-  if (f >= THRESHOLDS.SB_F_MIN) return 'tg';        // BV < 40% with F ≥ 60%
+  if (f >= THRESHOLDS.SB_F_MIN) return 'tg';        // BV < 75% with F 60–74%, or BV < 40% with F ≥ 75%
   return 'lp';
 };
 
