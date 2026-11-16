@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { apiService } from '../../services/api';
 import { useCortex } from '../../context/CortexContext';
+import LoginConsent, { ConsentRecord } from '../../components/consent/LoginConsent';
 
 interface LoginProps {
   onLogin: () => void;
@@ -14,9 +15,53 @@ const Login: React.FC<LoginProps> = ({ onLogin }) => {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  // Verified login response waiting for the user's consent; the session starts only after "Agree & continue".
+  const [pendingLogin, setPendingLogin] = useState<any | null>(null);
   const { refreshCredits } = useCortex();
 
   const navigate = useNavigate();
+
+  const completeLogin = async (response: any, consent: ConsentRecord) => {
+    setPendingLogin(null);
+    setLoading(true);
+    try {
+      sessionStorage.setItem("token", response.token);
+
+      const userInfo = {
+        firstName: email.split('@')[0],
+        role: response.role || 'USER_ROLE',
+        credits: response.credits || 0,
+        organization: response.organization || null,
+        department: response.department || null,
+        email: email
+      };
+
+      sessionStorage.setItem("user", JSON.stringify(userInfo));
+      // Last consent given on this browser (which notice / terms version, when).
+      try { localStorage.setItem('avagama_last_consent', JSON.stringify(consent)); } catch { /* storage unavailable */ }
+
+      await refreshCredits();
+      onLogin();
+      // If the user arrived from a private preview link, return them there.
+      // Only internal, relative paths are honoured; otherwise the default dashboard.
+      // Same target as the /login route guard in App.tsx, so whichever navigates
+      // first, the user still lands on the preview link (no dashboard race).
+      // PublicChat clears the stored value once the chat actually loads.
+      const stored = sessionStorage.getItem('postLoginRedirect');
+      const safeRedirect =
+        stored && stored.startsWith('/') && !stored.startsWith('//') ? stored : null;
+      navigate(safeRedirect || "/dashboard");
+    } catch (err: any) {
+      setError(err?.message || "Access denied. Please check your credentials.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const declineConsent = () => {
+    setPendingLogin(null);
+    setError('To use Avagama.ai you need to read and accept the consent notice and the Terms and Conditions.');
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -35,30 +80,8 @@ const Login: React.FC<LoginProps> = ({ onLogin }) => {
 
         const token = response.token;
         if (token) {
-          sessionStorage.setItem("token", token);
-          
-          const userInfo = {
-            firstName: email.split('@')[0],
-            role: response.role || 'USER_ROLE',
-            credits: response.credits || 0,
-            organization: response.organization || null,
-            department: response.department || null,
-            email: email
-          };
-          
-          sessionStorage.setItem("user", JSON.stringify(userInfo));
-
-          await refreshCredits();
-          onLogin();
-          // If the user arrived from a private preview link, return them there.
-          // Only internal, relative paths are honoured; otherwise the default dashboard.
-          // Same target as the /login route guard in App.tsx, so whichever navigates
-          // first, the user still lands on the preview link (no dashboard race).
-          // PublicChat clears the stored value once the chat actually loads.
-          const stored = sessionStorage.getItem('postLoginRedirect');
-          const safeRedirect =
-            stored && stored.startsWith('/') && !stored.startsWith('//') ? stored : null;
-          navigate(safeRedirect || "/dashboard");
+          // Credentials are valid: ask for consent first (LoginConsent); completeLogin starts the session.
+          setPendingLogin(response);
         } else {
           setError("Login failed. No token received.");
         }
@@ -234,6 +257,13 @@ const Login: React.FC<LoginProps> = ({ onLogin }) => {
           </div>
         </div>
       </div>
+
+      <LoginConsent
+        open={!!pendingLogin}
+        email={email}
+        onAccept={record => completeLogin(pendingLogin, record)}
+        onDecline={declineConsent}
+      />
     </div>
   );
 };
