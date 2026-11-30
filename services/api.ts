@@ -26,11 +26,27 @@ const getHeaders = (isJson = true) => {
   };
 };
 
+// Message for a failed API call. Adds the wait time of a 429 (retryAfterSeconds) and the
+// support reference the server attaches to 5xx replies (requestId), so users can quote it.
+export const describeApiError = (data: any, status: number): string => {
+  let msg: string = data?.message || data?.error || `Server Error: ${status}`;
+  const wait = Number(data?.retryAfterSeconds);
+  if (status === 429 && wait > 0) {
+    const mins = Math.ceil(wait / 60);
+    const when = wait < 60 ? `${wait} second${wait === 1 ? '' : 's'}` : `${mins} minute${mins === 1 ? '' : 's'}`;
+    msg = `${msg.trim()} You can try again in ${when}.`;
+  }
+  if (data?.requestId) msg = `${msg.trim()} (Reference: ${data.requestId})`;
+  return msg;
+};
+
 const handleResponse = async (response: Response) => {
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const error: any = new Error(data.message || data.error || `Server Error: ${response.status}`);
+    const error: any = new Error(describeApiError(data, response.status));
     error.status = response.status;
+    if (data?.code) error.code = data.code;
+    if (data?.requestId) error.requestId = data.requestId;
     // Additive only: some endpoints (e.g. Agent Playground flow validate/run) return a
     // structured `issues[]` array alongside the message. Nothing previously read these
     // fields off the thrown error, so exposing them here is backward compatible.
@@ -72,6 +88,16 @@ export const apiService = {
         method: 'POST',
         headers: getHeaders(),
         body: JSON.stringify({ token, password }),
+      });
+      return handleResponse(response);
+    },
+    // Revokes this token on the server. The token is passed in (not read from storage)
+    // so the request is correct even while the tab is clearing its session.
+    logout: async (token: string, signal?: AbortSignal) => {
+      const response = await fetch(`${BASE_URL}/auth/logout`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+        signal,
       });
       return handleResponse(response);
     },

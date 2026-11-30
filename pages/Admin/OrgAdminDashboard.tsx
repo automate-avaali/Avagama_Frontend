@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { apiService } from '../../services/api';
 import { useCortex } from '../../context/CortexContext';
+import { PasswordRuleHint, passwordProblem } from '../../components/auth/PasswordRule';
 
 const OrgAdminDashboard: React.FC = () => {
   const { refreshCredits } = useCortex();
@@ -293,6 +294,11 @@ const OrgAdminDashboard: React.FC = () => {
   const handleOnboardUser = async () => {
     if (!onboardUserModal.email || !onboardUserModal.password || !onboardUserModal.role) {
       showToast('Email, password, and role are required', 'error');
+      return;
+    }
+    const weak = passwordProblem(onboardUserModal.password);
+    if (weak) {
+      showToast(weak, 'error');
       return;
     }
     setIsConfirming(true);
@@ -979,6 +985,7 @@ const OrgAdminDashboard: React.FC = () => {
                   value={onboardUserModal.password}
                   onChange={(e) => setOnboardUserModal({ ...onboardUserModal, password: e.target.value })}
                 />
+                <PasswordRuleHint password={onboardUserModal.password} />
               </div>
               <div>
                 <label className="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">ROLE</label>

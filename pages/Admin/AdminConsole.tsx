@@ -78,12 +78,23 @@ const AdminConsole: React.FC = () => {
     }
   };
 
+  // Server rules: blueprints, solutions and the audit log are platform-level (TENANT_ADMIN only);
+  // Token Usage is also open to organization admins (SUPER_ADMIN_ROLE), limited to their own org.
+  const isPlatformAdmin = userRole === 'TENANT_ADMIN';
+  const canSeeUsage = isPlatformAdmin || userRole === 'SUPER_ADMIN_ROLE';
   const menuItems: { id: string; label: string; icon: any; group: string; disabled?: boolean }[] = [
-    { id: 'agents', label: 'Agent Blueprints', icon: Puzzle, group: 'Manage' },
-    { id: 'solutions', label: 'Solutions Lab', icon: Settings, group: 'Manage' },
-    { id: 'audit', label: 'Audit Log', icon: History, group: 'Platform' },
-    { id: 'usage', label: 'Token Usage', icon: BarChart3, group: 'Platform' },
-  ];
+    { id: 'agents', label: 'Agent Blueprints', icon: Puzzle, group: 'Manage', show: isPlatformAdmin },
+    { id: 'solutions', label: 'Solutions Lab', icon: Settings, group: 'Manage', show: isPlatformAdmin },
+    { id: 'audit', label: 'Audit Log', icon: History, group: 'Platform', show: isPlatformAdmin },
+    { id: 'usage', label: 'Token Usage', icon: BarChart3, group: 'Platform', show: canSeeUsage },
+  ].filter(i => i.show);
+
+  // Open on a section this role may use (organization admins land on Token Usage).
+  useEffect(() => {
+    if (!userRole || activeTab === 'system' || activeTab === 'access') return;
+    if (!menuItems.some(i => i.id === activeTab) && menuItems.length) setActiveTab(menuItems[0].id as any);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userRole]);
 
   const adminNav: { label: string; icon: any; show: boolean; tab?: 'system' | 'access'; to?: string }[] = [
     { label: 'System Admin', tab: 'system' as const, show: userRole === 'TENANT_ADMIN', icon: Terminal },
@@ -213,10 +224,13 @@ const AdminConsole: React.FC = () => {
         )}
 
         <main className={`overflow-auto bg-[#fbfbfe] flex-1 ${activeTab === 'system' || activeTab === 'access' ? '' : 'p-4 md:p-10'}`}>
-          {activeTab === 'agents' && <BlueprintGallery meta={meta} />}
-          {activeTab === 'solutions' && <SolutionsLab meta={meta} />}
-          {activeTab === 'audit' && <AuditLogs />}
-          {activeTab === 'usage' && <TokenUsage />}
+          {activeTab === 'agents' && isPlatformAdmin && <BlueprintGallery meta={meta} />}
+          {activeTab === 'solutions' && isPlatformAdmin && <SolutionsLab meta={meta} />}
+          {activeTab === 'audit' && isPlatformAdmin && <AuditLogs />}
+          {activeTab === 'usage' && canSeeUsage && <TokenUsage />}
+          {userRole && menuItems.length === 0 && activeTab !== 'system' && activeTab !== 'access' && (
+            <p className="text-sm font-medium text-gray-500">These sections are available to platform administrators only.</p>
+          )}
           {activeTab === 'system' && <SystemAdmin />}
           {activeTab === 'access' && <UserAccess />}
         </main>

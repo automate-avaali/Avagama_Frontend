@@ -11,6 +11,7 @@ import {
   Square, UploadCloud, Bot, Send, Sparkles, AlertTriangle, Clock, Loader2, Inbox, Save, ExternalLink, FileText,
 } from 'lucide-react';
 import { apiService, API_BASE_URL } from '../../../services/api';
+import { endSession } from '../../../services/session';
 import { autoLayout, studioNodeTypes, styleEdge } from '../../../components/studio/bpmn';
 import { TriggerManager } from '../../../components/studio/triggers';
 import { SampleFileLinks, useSampleManifest } from '../../../components/studio/samples';
@@ -674,9 +675,20 @@ const useExecutionSocket = (execId: string | null, enabled: boolean, onEvent: (m
       const base = API_BASE_URL.replace(/\/api\/?$/, '');
       const url = (base.startsWith('http') ? base.replace(/^http/, 'ws') : `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${base}`) + '/ws';
       ws = new WebSocket(url);
-      ws.onopen = () => ws?.send(JSON.stringify({ type: 'subscribe', executionId: execId }));
+      // The server checks the session token at subscribe time and only streams this
+      // organization's executions. It goes in the message, not the URL (URLs end up in access logs).
+      ws.onopen = () => ws?.send(JSON.stringify({ type: 'subscribe', executionId: execId, token: sessionStorage.getItem('token') || undefined }));
       ws.onmessage = ev => {
-        try { const m = JSON.parse(ev.data); if (m.type === 'subscribed') setConnected(true); else if (!m.executionId || m.executionId === execId) cb.current(m); } catch { /* ignore */ }
+        try {
+          const m = JSON.parse(ev.data);
+          if (m.type === 'subscribed') setConnected(true);
+          else if (m.type === 'error') {
+            // NOT_FOUND: no live updates, polling continues. UNAUTHORIZED: the session ended (same as a 401).
+            setConnected(false);
+            if (m.code === 'UNAUTHORIZED') endSession('ended');
+          }
+          else if (!m.executionId || m.executionId === execId) cb.current(m);
+        } catch { /* ignore */ }
       };
       ws.onclose = () => setConnected(false);
       ws.onerror = () => setConnected(false);

@@ -47,6 +47,7 @@ import { CortexProvider } from './context/CortexContext';
 import CortexChatModal from './components/Cortex/CortexChatModal';
 import GlobalCortexSearch from './components/Cortex/GlobalCortexSearch';
 import AskPdfModal from './components/Cortex/AskPdfModal';
+import IdleSignOut from './components/session/IdleSignOut';
 
 import { Toaster } from 'react-hot-toast';
 
@@ -198,6 +199,7 @@ const App: React.FC = () => {
             <CortexChatModal />
             <GlobalCortexSearch />
             <AskPdfModal />
+            <IdleSignOut />
           </>
         )}
       </Router>

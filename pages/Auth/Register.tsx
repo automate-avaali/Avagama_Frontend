@@ -2,6 +2,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { apiService } from '../../services/api';
+import { PasswordRuleHint, passwordProblem } from '../../components/auth/PasswordRule';
 
 const Register: React.FC = () => {
   const [formData, setFormData] = useState({
@@ -25,6 +26,11 @@ const Register: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const weak = passwordProblem(formData.password);
+    if (weak) {
+      setError(weak);
+      return;
+    }
     if (formData.password !== formData.reenterPassword) {
       setError('Passwords do not match');
       return;
@@ -203,6 +209,7 @@ const Register: React.FC = () => {
                     )}
                   </button>
                 </div>
+                <PasswordRuleHint password={formData.password} />
               </div>
 
               <div className="space-y-2">

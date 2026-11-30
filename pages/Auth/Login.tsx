@@ -1,9 +1,10 @@
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { apiService } from '../../services/api';
 import { useCortex } from '../../context/CortexContext';
 import LoginConsent, { ConsentRecord } from '../../components/consent/LoginConsent';
+import { clearSessionNotice, peekSessionNotice } from '../../services/session';
 
 interface LoginProps {
   onLogin: () => void;
@@ -17,6 +18,9 @@ const Login: React.FC<LoginProps> = ({ onLogin }) => {
   const [showPassword, setShowPassword] = useState(false);
   // Verified login response waiting for the user's consent; the session starts only after "Agree & continue".
   const [pendingLogin, setPendingLogin] = useState<any | null>(null);
+  // Why this tab was signed out (session expired / ended / idle), shown once.
+  const [notice] = useState<string | null>(() => peekSessionNotice());
+  useEffect(() => { clearSessionNotice(); }, []);
   const { refreshCredits } = useCortex();
 
   const navigate = useNavigate();
@@ -181,6 +185,12 @@ const Login: React.FC<LoginProps> = ({ onLogin }) => {
           {error && (
             <div className={`mb-6 p-4 rounded-xl text-sm font-bold border ${error.includes('approval') ? 'bg-blue-50 text-blue-600 border-blue-100' : 'bg-red-50 text-red-600 border-red-100'}`}>
               {error}
+            </div>
+          )}
+
+          {notice && !error && (
+            <div role="status" className="mb-6 p-4 rounded-xl text-sm font-bold border bg-amber-50 text-amber-700 border-amber-100">
+              {notice}
             </div>
           )}
 

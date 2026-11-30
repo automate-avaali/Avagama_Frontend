@@ -55,12 +55,8 @@ const DiscoveryDetail: React.FC = () => {
             setAgentStatuses(statusData);
           }
         }).catch(err => {
+          // A 401 (ended session) is handled app-wide by services/session.ts.
           console.error("[DiscoveryDetail] Status fetch error:", err);
-          if (err.status === 401) {
-            // Token might be expired
-            sessionStorage.removeItem('token');
-            window.location.href = '#/login';
-          }
         });
 
         // Fetch Detail
@@ -70,11 +66,8 @@ const DiscoveryDetail: React.FC = () => {
             setData(detail);
           }
         }).catch(err => {
+          // A 401 (ended session) is handled app-wide by services/session.ts.
           console.error("[DiscoveryDetail] Detail fetch error:", err);
-          if (err.status === 401) {
-            sessionStorage.removeItem('token');
-            window.location.href = '#/login';
-          }
         });
 
         await Promise.all([statusPromise, detailPromise]);

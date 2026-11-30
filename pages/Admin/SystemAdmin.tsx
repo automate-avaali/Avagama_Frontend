@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { apiService } from '../../services/api';
 import { useCortex } from '../../context/CortexContext';
+import { PasswordRuleHint, passwordProblem } from '../../components/auth/PasswordRule';
 
 const SystemAdmin: React.FC = () => {
   const { refreshCredits } = useCortex();
@@ -113,6 +114,11 @@ const SystemAdmin: React.FC = () => {
   const handleOnboardEnterprise = async () => {
     if (!onboardEnterpriseModal.companyName || !onboardEnterpriseModal.email || !onboardEnterpriseModal.password) {
       showToast('Company Name, Email, and Password are required', 'error');
+      return;
+    }
+    const weak = passwordProblem(onboardEnterpriseModal.password);
+    if (weak) {
+      showToast(weak, 'error');
       return;
     }
     setIsConfirming(true);
@@ -409,6 +415,7 @@ const SystemAdmin: React.FC = () => {
                   value={onboardEnterpriseModal.password}
                   onChange={(e) => setOnboardEnterpriseModal({ ...onboardEnterpriseModal, password: e.target.value })}
                 />
+                <PasswordRuleHint password={onboardEnterpriseModal.password} />
               </div>
               <div>
                 <label className="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">PLAN TYPE</label>

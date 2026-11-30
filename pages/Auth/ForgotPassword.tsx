@@ -55,7 +55,8 @@ const ForgotPassword: React.FC = () => {
               <div className="p-6 bg-green-50 border border-green-100 rounded-2xl text-center">
                 <div className="text-4xl mb-4">📧</div>
                 <h3 className="font-bold text-green-800 text-lg mb-2">Check your inbox</h3>
-                <p className="text-green-600 text-sm">We've sent a recovery link to <strong>{email}</strong>. Please check your email to continue.</p>
+                {/* Same reply whether or not the address has an account (no account enumeration). */}
+                <p className="text-green-600 text-sm">If an account exists for <strong>{email}</strong>, we've sent it a recovery link. Please check your email to continue.</p>
               </div>
               <Link to="/login" className="block w-full text-center py-4 bg-gray-900 text-white font-bold rounded-xl shadow-lg hover:bg-black transition-all uppercase text-xs tracking-widest">
                 Back to Sign in

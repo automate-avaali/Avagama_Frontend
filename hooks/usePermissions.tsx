@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { apiService } from '../services/api';
+import { PERMISSIONS_CHANGED_EVENT } from '../services/session';
 
 // ---------------------------------------------------------------------------
 // Feature-Based Access Control (FBAC) — client helper.
@@ -43,6 +44,10 @@ const loadPerms = (): Promise<Perms | null> => {
 /** Force the next read to refetch (e.g. after permissions were changed). */
 export const resetPermissionsCache = () => { cacheToken = null; cache = null; inflight = null; };
 
+// A 403 FEATURE_RESTRICTED (services/session.ts) means the flags changed since they were
+// loaded. Reset once here (registered before any hook instance); each instance then refetches.
+if (typeof window !== 'undefined') window.addEventListener(PERMISSIONS_CHANGED_EVENT, resetPermissionsCache);
+
 export function usePermissions() {
   // Track the current auth token so the hook re-fetches whenever it changes
   // (login / logout / account switch). Without this, a newly logged-in user keeps
@@ -59,6 +64,15 @@ export function usePermissions() {
     loadPerms().then(p => { if (alive) { setPerms(p); setLoading(false); } });
     return () => { alive = false; };
   }, [token]);
+
+  // Quiet refetch after a FEATURE_RESTRICTED reply: no spinner, so the current page
+  // stays mounted unless its own feature was the one restricted.
+  useEffect(() => {
+    let alive = true;
+    const onChanged = () => { loadPerms().then(p => { if (alive) setPerms(p); }); };
+    window.addEventListener(PERMISSIONS_CHANGED_EVENT, onChanged);
+    return () => { alive = false; window.removeEventListener(PERMISSIONS_CHANGED_EVENT, onChanged); };
+  }, []);
 
   // Allowed unless the feature is explicitly false (admins always allowed).
   const can = (key: string): boolean => {

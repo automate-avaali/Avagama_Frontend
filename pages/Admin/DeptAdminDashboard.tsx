@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useCortex } from '../../context/CortexContext';
+import { describeApiError } from '../../services/api';
+import { PasswordRuleHint, passwordProblem } from '../../components/auth/PasswordRule';
 
 // Local API helper to avoid modifying api.ts
 const BASE_URL = `${import.meta.env.VITE_API_URL || 'http://13.207.66.222:5000'}/api`;
@@ -15,7 +17,7 @@ const getHeaders = (isJson = true) => {
 const handleResponse = async (response: Response) => {
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const error: any = new Error(data.message || data.error || `Server Error: ${response.status}`);
+    const error: any = new Error(describeApiError(data, response.status));
     error.status = response.status;
     throw error;
   }
@@ -186,6 +188,11 @@ const DeptAdminDashboard: React.FC = () => {
   const handleOnboardUser = async () => {
     if (!onboardUserModal.email.trim() || !onboardUserModal.password.trim()) {
       showToast('Email and password are required', 'error');
+      return;
+    }
+    const weak = passwordProblem(onboardUserModal.password);
+    if (weak) {
+      showToast(weak, 'error');
       return;
     }
     setIsConfirming(true);
@@ -401,6 +408,7 @@ const DeptAdminDashboard: React.FC = () => {
                   value={onboardUserModal.password}
                   onChange={(e) => setOnboardUserModal({ ...onboardUserModal, password: e.target.value })}
                 />
+                <PasswordRuleHint password={onboardUserModal.password} />
               </div>
               <div className="flex justify-between gap-4 mt-8">
                 <button 

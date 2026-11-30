@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { apiService } from '../services/api';
 import { usePermissions } from '../hooks/usePermissions';
+import { signOut } from '../services/session';
 
 interface NavigationProps {
   isAuthenticated: boolean;
@@ -136,9 +137,9 @@ const Navigation: React.FC<NavigationProps> = ({ isAuthenticated, setIsAuthentic
   }, [isAuthenticated, location.pathname]); // Added location.pathname to re-check on navigation just in case
 
   const handleLogout = () => {
+    // POST /api/auth/logout is sent first (with the token), then the tab forgets the session.
+    void signOut();
     setIsAuthenticated(false);
-    sessionStorage.removeItem("token");
-    sessionStorage.removeItem("user");
     navigate('/');
   };
 
