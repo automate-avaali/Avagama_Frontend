@@ -58,6 +58,14 @@ const ProtectedRoute = ({ children, isAuthenticated }: { children: React.ReactNo
   return <>{children}</>;
 };
 
+// Admin pages for specific roles only. The server already refuses other roles (403);
+// this keeps them from landing on an empty admin screen. The role comes from the login response.
+const RoleRoute = ({ roles, children }: { roles: string[]; children: React.ReactNode }) => {
+  let role = '';
+  try { role = JSON.parse(sessionStorage.getItem('user') || '{}').role || ''; } catch { /* no stored user */ }
+  return roles.includes(role) ? <>{children}</> : <Navigate to="/dashboard" replace />;
+};
+
 // After sign-in, return the user to a private preview link they opened while signed
 // out (stored by PublicChat). Only internal, relative paths are honoured; otherwise
 // null so the /login guard falls back to the dashboard exactly as before.
@@ -159,8 +167,9 @@ const App: React.FC = () => {
               <Route path="/rfp/from-usecase/:usecaseId" element={<ProtectedRoute isAuthenticated={isAuthenticated}><RfpDetail /></ProtectedRoute>} />
               
               {/* Admin Routes */}
-              <Route path="/admin/console" element={<ProtectedRoute isAuthenticated={isAuthenticated}><AdminConsole /></ProtectedRoute>} />
-              <Route path="/admin/system" element={<ProtectedRoute isAuthenticated={isAuthenticated}><SystemAdmin /></ProtectedRoute>} />
+              {/* Admin Console: platform admins; organization admins see only Token Usage (their own org). */}
+              <Route path="/admin/console" element={<ProtectedRoute isAuthenticated={isAuthenticated}><RoleRoute roles={['TENANT_ADMIN', 'SUPER_ADMIN_ROLE']}><AdminConsole /></RoleRoute></ProtectedRoute>} />
+              <Route path="/admin/system" element={<ProtectedRoute isAuthenticated={isAuthenticated}><RoleRoute roles={['TENANT_ADMIN']}><SystemAdmin /></RoleRoute></ProtectedRoute>} />
               <Route path="/admin/org" element={<ProtectedRoute isAuthenticated={isAuthenticated}><OrgAdminDashboard /></ProtectedRoute>} />
               <Route path="/admin/dept" element={<ProtectedRoute isAuthenticated={isAuthenticated}><DeptAdminDashboard /></ProtectedRoute>} />
               <Route path="/admin/agent-builder" element={<ProtectedRoute isAuthenticated={isAuthenticated}><AgentBuilder /></ProtectedRoute>} />
