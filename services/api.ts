@@ -59,6 +59,11 @@ const handleResponse = async (response: Response) => {
 
 export const apiService = {
   auth: {
+    // Keep-alive for the server's idle timeout: resets it and does nothing else.
+    ping: async () => {
+      const response = await fetch(`${BASE_URL}/auth/ping`, { headers: getHeaders() });
+      return handleResponse(response);
+    },
     login: async (credentials: any) => {
       const response = await fetch(`${BASE_URL}/auth/login`, {
         method: 'POST',

@@ -1,18 +1,21 @@
 import React from 'react';
 
-// Password policy, same as the backend (VAPT WEB-01): 8–128 characters with at least
-// one letter and one number. Used on sign-up, reset password and the admin onboarding forms.
+// Password policy, same as the backend (VAPT WEB-01): 8–128 characters with at least one
+// letter, one uppercase letter and one number. Used on sign-up, reset password and the admin
+// onboarding forms. The server also rejects common passwords and passwords containing the
+// email or company name; those messages are shown as the server sends them.
 const CHECKS = [
   { key: 'length', label: '8–128 characters', test: (p: string) => p.length >= 8 && p.length <= 128 },
-  { key: 'letter', label: 'At least one letter', test: (p: string) => /[A-Za-z]/.test(p) },
+  { key: 'upper', label: 'At least one uppercase letter', test: (p: string) => /[A-Z]/.test(p) },
   { key: 'number', label: 'At least one number', test: (p: string) => /\d/.test(p) },
 ];
 
-/** The first rule the password breaks, as a message, or null when it is valid. */
+/** The first rule the password breaks (same order as the server), or null when it is valid. */
 export const passwordProblem = (password: string): string | null => {
   const p = password || '';
   if (p.length < 8 || p.length > 128) return 'Password must be 8–128 characters.';
   if (!/[A-Za-z]/.test(p)) return 'Password must contain at least one letter.';
+  if (!/[A-Z]/.test(p)) return 'Password must contain at least one uppercase letter.';
   if (!/\d/.test(p)) return 'Password must contain at least one number.';
   return null;
 };

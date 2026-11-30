@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { endSession, revokeSession } from '../../services/session';
+import { endSession, getLastSessionRequestAt, pingSession, revokeSession } from '../../services/session';
 
 // Automatic sign-out after 15 minutes without mouse, keyboard, touch or scroll activity
 // (VAPT finding F). A one-minute warning comes first; any activity keeps the session.
@@ -8,6 +8,10 @@ import { endSession, revokeSession } from '../../services/session';
 export const IDLE_LIMIT_MS = 15 * 60 * 1000;
 const WARN_MS = 60 * 1000;
 const SHARE_EVERY_MS = 5000;
+// The server has its own idle timeout (30 min by default) that only sees API requests.
+// While the user is working in this tab (mouse/keyboard in the last 10 min) and the app
+// has sent nothing for 10 min, one keep-alive ping keeps the two timeouts in step.
+const KEEPALIVE_AFTER_MS = 10 * 60 * 1000;
 
 // Tabs that share one session (e.g. "open in new tab") share their last activity, so
 // working in one tab keeps the others signed in. Only a fingerprint of the token is
@@ -32,6 +36,7 @@ const IdleSignOut: React.FC = () => {
     const sid = fingerprint(token);
     let lastShared = 0;
     let signingOut = false;
+    let pinging = false;
 
     const share = (t: number) => {
       try { localStorage.setItem(SHARED_KEY, JSON.stringify({ sid, t })); } catch { /* storage unavailable */ }
@@ -60,6 +65,11 @@ const IdleSignOut: React.FC = () => {
         return;
       }
       setSecondsLeft(left <= WARN_MS ? Math.ceil(left / 1000) : null);
+      const now = Date.now();
+      if (!pinging && now - lastActivity.current < KEEPALIVE_AFTER_MS && now - getLastSessionRequestAt() >= KEEPALIVE_AFTER_MS) {
+        pinging = true;
+        void pingSession().finally(() => { pinging = false; });
+      }
     };
 
     share(lastActivity.current);

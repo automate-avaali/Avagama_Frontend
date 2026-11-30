@@ -12,10 +12,13 @@
  *    Requests without the session token (login, public chat, API keys, triggers)
  *    are never affected, and the response itself is returned unchanged.
  * 3. endSession(): clears the tab and shows the notice on the login page.
+ * 4. pingSession() / getLastSessionRequestAt(): keep-alive for the server's own idle
+ *    timeout. Any request with the session token resets it on the server; IdleSignOut
+ *    pings only while the user is active and the app has been quiet for a while.
  */
 import { apiService } from './api';
 
-export type SessionEndReason = 'expired' | 'ended' | 'idle';
+export type SessionEndReason = 'expired' | 'ended' | 'idle' | 'inactive';
 
 const NOTICE_KEY = 'avagama_session_notice';
 export const PERMISSIONS_CHANGED_EVENT = 'avagama:permissions-changed';
@@ -24,6 +27,7 @@ const NOTICE_TEXT: Record<SessionEndReason, string> = {
   expired: 'Your session has expired. Please sign in again.',
   ended: 'Your session has ended. Please sign in again.',
   idle: 'You were signed out after 15 minutes of inactivity. Please sign in again.',
+  inactive: 'You were signed out due to inactivity. Please sign in again.',
 };
 
 const readToken = (): string | null => {
@@ -71,6 +75,15 @@ export const signOut = (): Promise<void> => {
   return revoked;
 };
 
+// When this tab last sent a request carrying its session token.
+let lastSessionRequestAt = Date.now();
+export const getLastSessionRequestAt = () => lastSessionRequestAt;
+
+/** Keep-alive: one cheap authenticated request (GET /api/auth/ping). Never throws. */
+export const pingSession = async (): Promise<void> => {
+  try { await apiService.auth.ping(); } catch { /* offline, or a backend without /auth/ping */ }
+};
+
 let ending = false;
 
 /** The server (or the idle timer) ended the session: clear the tab and go to the login page. */
@@ -108,7 +121,9 @@ const urlOf = (input: RequestInfo | URL): string => {
 const inspect = async (response: Response) => {
   const body: any = await response.json().catch(() => ({}));
   if (response.status === 401) {
-    endSession(body?.code === 'SESSION_EXPIRED' ? 'expired' : 'ended');
+    const expired = body?.code === 'SESSION_EXPIRED';
+    // The server's idle timeout uses SESSION_EXPIRED with "... due to inactivity ...".
+    endSession(expired ? (/inactivity/i.test(body?.message || '') ? 'inactive' : 'expired') : 'ended');
   } else if (body?.code === 'FEATURE_RESTRICTED') {
     window.dispatchEvent(new CustomEvent(PERMISSIONS_CHANGED_EVENT, { detail: { feature: body.feature } }));
   }
@@ -122,10 +137,12 @@ export const installSessionGuard = () => {
   guardInstalled = true;
   const nativeFetch = window.fetch.bind(window);
   window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+    let sent: string | null = null;
+    try { sent = bearerOf(input, init); } catch { /* unreadable headers: not ours */ }
+    if (sent && sent === readToken()) lastSessionRequestAt = Date.now();
     const response = await nativeFetch(input, init);
     if (response.status === 401 || response.status === 403) {
       try {
-        const sent = bearerOf(input, init);
         const current = readToken();
         // Only this tab's own session token counts; the logout call handles its own result.
         if (sent && current && sent === current && !/\/auth\/logout(-all)?(\?|$)/.test(urlOf(input))) {
