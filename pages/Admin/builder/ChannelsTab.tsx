@@ -35,7 +35,7 @@ const CHANNELS = [
   { type: 'instagram', name: 'Instagram DM', icon: <MessageSquare size={20} />, desc: 'Automate support on your Instagram Business profile.' },
   { type: 'slack', name: 'Slack Bot', icon: <MessageSquare size={20} />, desc: 'Direct internal tool for company-wide productivity.' },
   // Card only for now: the backend does not store a 'velocious' channel yet, so it is not toggled or saved.
-  { type: 'velocious', name: 'Publish to Velocious', icon: <img src="/Velocious%20Icon%20Green.png" alt="Velocious" className="w-7 h-7 object-contain" />, desc: 'Publish your agent to the Velocious platform.', comingSoon: true }
+  { type: 'velocious', name: 'Publish to Velocious', icon: <img src="/Velocious%20Logo%20Green.png" alt="Velocious" className="h-5 w-auto object-contain" />, desc: 'Publish your agent to the Velocious platform.', comingSoon: true, wideIcon: true }
 ];
 
 const ChannelsTab: React.FC<ChannelsTabProps> = ({ 
@@ -450,7 +450,7 @@ const ChannelsTab: React.FC<ChannelsTabProps> = ({
               return (
                 <div key={ch.type} className={`group p-6 rounded-xl border transition-all duration-300 ${active ? 'bg-white border-[#a26da8] shadow-lg ' : 'bg-white border-slate-200'}`}>
                    <div className="flex justify-between items-start mb-5">
-                      <div className={`w-14 h-14 rounded-lg flex items-center justify-center transition-all ${active ? 'bg-purple-100 text-[#a26da8]' : 'bg-slate-50 text-slate-500'}`}>
+                      <div className={`${ch.wideIcon ? 'px-4' : 'w-14'} h-14 rounded-lg flex items-center justify-center transition-all ${active ? 'bg-purple-100 text-[#a26da8]' : 'bg-slate-50 text-slate-500'}`}>
                          {ch.icon}
                       </div>
                       <button 
