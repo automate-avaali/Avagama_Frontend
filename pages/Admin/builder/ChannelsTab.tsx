@@ -33,7 +33,9 @@ const CHANNELS = [
   { type: 'web', name: 'Web Widget', icon: <Globe size={20} />, desc: 'Embed on your website as a chat bubble or full page.' },
   { type: 'whatsapp', name: 'WhatsApp Business', icon: <MessageSquare size={20} />, desc: 'Connect to Official WhatsApp Business API.' },
   { type: 'instagram', name: 'Instagram DM', icon: <MessageSquare size={20} />, desc: 'Automate support on your Instagram Business profile.' },
-  { type: 'slack', name: 'Slack Bot', icon: <MessageSquare size={20} />, desc: 'Direct internal tool for company-wide productivity.' }
+  { type: 'slack', name: 'Slack Bot', icon: <MessageSquare size={20} />, desc: 'Direct internal tool for company-wide productivity.' },
+  // Card only for now: the backend does not store a 'velocious' channel yet, so it is not toggled or saved.
+  { type: 'velocious', name: 'Publish to Velocious', icon: <img src="/Velocious%20Icon%20Green.png" alt="Velocious" className="w-7 h-7 object-contain" />, desc: 'Publish your agent to the Velocious platform.', comingSoon: true }
 ];
 
 const ChannelsTab: React.FC<ChannelsTabProps> = ({ 
@@ -452,7 +454,7 @@ const ChannelsTab: React.FC<ChannelsTabProps> = ({
                          {ch.icon}
                       </div>
                       <button 
-                        onClick={() => onToggle(ch.type as any)}
+                        onClick={() => ch.comingSoon ? toast('Publishing to Velocious is coming soon.') : onToggle(ch.type as any)}
                         className={`px-5 py-2.5 rounded-full text-[11.5px] font-semibold transition-all ${
                           active 
                           ? 'bg-[#a26da8] text-white shadow-sm ' 
