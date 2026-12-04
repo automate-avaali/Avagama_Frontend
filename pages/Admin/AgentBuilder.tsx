@@ -161,7 +161,7 @@ const AgentBuilder: React.FC = () => {
     setError(null);
     try {
       if (agentId) {
-        const res = await apiService.agents.get(agentId);
+        const res = await apiService.agents.get(agentId, type);
         if (res.success && res.agent) {
           setAgents([res.agent]);
           setSelectedAgent(res.agent);
@@ -333,7 +333,7 @@ const AgentBuilder: React.FC = () => {
     setIsChatting(true);
 
     try {
-      const res = await apiService.agents.chat(selectedAgent._id, currentInput, currentFile || undefined);
+      const res = await apiService.agents.chat(selectedAgent._id, currentInput, currentFile || undefined, type);
       const reply = extractAgentReply(res);
       // Only treat as an error when there is genuinely no text AND the server reported failure.
       // A successful call with a non-empty reply must always render as a normal message.
@@ -364,7 +364,7 @@ const AgentBuilder: React.FC = () => {
 
     setIsRegenerating(true);
     try {
-      const res = await apiService.agents.regenerate(selectedAgent._id, feedback);
+      const res = await apiService.agents.regenerate(selectedAgent._id, feedback, type);
       if (res.success) {
         setSelectedAgent(res.agent);
         setAgents(prev => prev.map(a => a._id === res.agent._id ? res.agent : a));
@@ -384,7 +384,7 @@ const AgentBuilder: React.FC = () => {
     if (!selectedAgent) return;
     setLoadingHistory(true);
     try {
-      const res = await apiService.agents.getHistory(selectedAgent._id);
+      const res = await apiService.agents.getHistory(selectedAgent._id, type);
       if (res.success) {
         setHistory(res.history);
       }
@@ -400,7 +400,7 @@ const AgentBuilder: React.FC = () => {
     setIsRollingBack(true);
     const toastId = toast.loading(`Rolling back to v${version}...`);
     try {
-      const res = await apiService.agents.rollback(selectedAgent._id, version);
+      const res = await apiService.agents.rollback(selectedAgent._id, version, type);
       if (res.success && res.agent) {
         setSelectedAgent(res.agent);
         setAgents(prev => prev.map(a => a._id === res.agent._id ? res.agent : a));

@@ -57,6 +57,12 @@ const handleResponse = async (response: Response) => {
   return data;
 };
 
+// Agent Builder (/admin/agent-builder?type=...): one URL per source on the backend. Sources listed
+// here use /agent-builder/<source>; any other type (or none) stays on /agents, which still works.
+const AGENT_BUILDER_SOURCES = ['company', 'domain', 'evaluation'];
+const agentBase = (type?: string | null) =>
+  type && AGENT_BUILDER_SOURCES.includes(type) ? `${BASE_URL}/agent-builder/${type}` : `${BASE_URL}/agents`;
+
 export const apiService = {
   auth: {
     // Keep-alive for the server's idle timeout: resets it and does nothing else.
@@ -844,21 +850,21 @@ export const apiService = {
 
   agents: {
     create: async (payload: { type: string, entityId: string, usecaseId: string }) => {
-      const response = await fetch(`${BASE_URL}/agents/create`, {
+      const response = await fetch(`${agentBase(payload.type)}/create`, {
         method: 'POST',
         headers: getHeaders(),
         body: JSON.stringify(payload),
       });
       return handleResponse(response);
     },
-    chat: async (id: string, message?: string, file?: File) => {
+    chat: async (id: string, message?: string, file?: File, type?: string | null) => {
       const token = sessionStorage.getItem('token');
       if (file) {
         const formData = new FormData();
         formData.append('file', file);
         if (message) formData.append('message', message);
         
-        const response = await fetch(`${BASE_URL}/agents/${id}/chat`, {
+        const response = await fetch(`${agentBase(type)}/${id}/chat`, {
           method: 'POST',
           headers: {
             ...(token ? { 'Authorization': `Bearer ${token}` } : {})
@@ -867,7 +873,7 @@ export const apiService = {
         });
         return handleResponse(response);
       } else {
-        const response = await fetch(`${BASE_URL}/agents/${id}/chat`, {
+        const response = await fetch(`${agentBase(type)}/${id}/chat`, {
           method: 'POST',
           headers: getHeaders(),
           body: JSON.stringify({ message }),
@@ -875,42 +881,42 @@ export const apiService = {
         return handleResponse(response);
       }
     },
-    regenerate: async (id: string, feedback: string) => {
-      const response = await fetch(`${BASE_URL}/agents/${id}/regenerate`, {
+    regenerate: async (id: string, feedback: string, type?: string | null) => {
+      const response = await fetch(`${agentBase(type)}/${id}/regenerate`, {
         method: 'POST',
         headers: getHeaders(),
         body: JSON.stringify({ feedback }),
       });
       return handleResponse(response);
     },
-    rollback: async (id: string, version: number) => {
-      const response = await fetch(`${BASE_URL}/agents/${id}/rollback`, {
+    rollback: async (id: string, version: number, type?: string | null) => {
+      const response = await fetch(`${agentBase(type)}/${id}/rollback`, {
         method: 'POST',
         headers: getHeaders(),
         body: JSON.stringify({ version }),
       });
       return handleResponse(response);
     },
-    getHistory: async (id: string) => {
-      const response = await fetch(`${BASE_URL}/agents/${id}/history`, {
+    getHistory: async (id: string, type?: string | null) => {
+      const response = await fetch(`${agentBase(type)}/${id}/history`, {
         headers: getHeaders(),
       });
       return handleResponse(response);
     },
     getHistoryV2: async (agentId: string) => {
-      const response = await fetch(`${BASE_URL.replace('/api', '')}/api/v2/agents/${agentId}/history`, {
+      const response = await fetch(`${BASE_URL.replace('/api', '')}/api/orchestration-agents/${agentId}/history`, {
         headers: getHeaders(),
       });
       return handleResponse(response);
     },
     getV2: async (agentId: string) => {
-      const response = await fetch(`${BASE_URL.replace('/api', '')}/api/v2/agents/${agentId}`, {
+      const response = await fetch(`${BASE_URL.replace('/api', '')}/api/orchestration-agents/${agentId}`, {
         headers: getHeaders(),
       });
       return handleResponse(response);
     },
     updateV2: async (agentId: string, data: any) => {
-      const response = await fetch(`${BASE_URL.replace('/api', '')}/api/v2/agents/${agentId}`, {
+      const response = await fetch(`${BASE_URL.replace('/api', '')}/api/orchestration-agents/${agentId}`, {
         method: 'PUT',
         headers: getHeaders(),
         body: JSON.stringify(data),
@@ -918,14 +924,14 @@ export const apiService = {
       return handleResponse(response);
     },
     deleteV2: async (agentId: string) => {
-      const response = await fetch(`${BASE_URL.replace('/api', '')}/api/v2/agents/${agentId}`, {
+      const response = await fetch(`${BASE_URL.replace('/api', '')}/api/orchestration-agents/${agentId}`, {
         method: 'DELETE',
         headers: getHeaders(),
       });
       return handleResponse(response);
     },
     chatV2: async (agentId: string, message: string) => {
-      const response = await fetch(`${BASE_URL.replace('/api', '')}/api/v2/agents/${agentId}/chat`, {
+      const response = await fetch(`${BASE_URL.replace('/api', '')}/api/orchestration-agents/${agentId}/chat`, {
         method: 'POST',
         headers: getHeaders(),
         body: JSON.stringify({ message }),
@@ -933,7 +939,7 @@ export const apiService = {
       return handleResponse(response);
     },
     regenerateV2: async (agentId: string, feedback: string) => {
-      const response = await fetch(`${BASE_URL.replace('/api', '')}/api/v2/agents/${agentId}/regenerate`, {
+      const response = await fetch(`${BASE_URL.replace('/api', '')}/api/orchestration-agents/${agentId}/regenerate`, {
         method: 'POST',
         headers: getHeaders(),
         body: JSON.stringify({ feedback }),
@@ -941,7 +947,7 @@ export const apiService = {
       return handleResponse(response);
     },
     createFromUsecase: async (usecaseId: string, payload: any) => {
-      const response = await fetch(`${BASE_URL.replace('/api', '')}/api/v2/agents/from-usecase`, {
+      const response = await fetch(`${BASE_URL.replace('/api', '')}/api/orchestration-agents/from-usecase`, {
         method: 'POST',
         headers: getHeaders(),
         body: JSON.stringify({
@@ -951,27 +957,27 @@ export const apiService = {
       });
       return handleResponse(response);
     },
-    get: async (id: string) => {
-      const response = await fetch(`${BASE_URL}/agents/${id}`, {
+    get: async (id: string, type?: string | null) => {
+      const response = await fetch(`${agentBase(type)}/${id}`, {
         headers: getHeaders(),
       });
       return handleResponse(response);
     },
     list: async (params: { type: string, entityId: string, usecaseId?: string }) => {
       const query = new URLSearchParams(params as any).toString();
-      const response = await fetch(`${BASE_URL}/agents?${query}`, {
+      const response = await fetch(`${agentBase(params.type)}?${query}`, {
         headers: getHeaders(),
       });
       return handleResponse(response);
     },
     getStatusBulk: async (type: string, entityId: string) => {
-      const response = await fetch(`${BASE_URL}/agents/status/bulk?type=${type}&entityId=${entityId}`, {
+      const response = await fetch(`${agentBase(type)}/status/bulk?type=${type}&entityId=${entityId}`, {
         headers: getHeaders(),
       });
       return handleResponse(response);
     },
-    delete: async (id: string) => {
-      const response = await fetch(`${BASE_URL}/agents/${id}/delete`, {
+    delete: async (id: string, type?: string | null) => {
+      const response = await fetch(`${agentBase(type)}/${id}/delete`, {
         method: 'DELETE',
         headers: getHeaders(),
       });
@@ -1271,13 +1277,13 @@ export const apiService = {
         const query = Object.keys(cleanParams).length > 0 
           ? `?${new URLSearchParams(cleanParams).toString()}` 
           : '';
-        const response = await fetch(`${BASE_URL}/v3/standalone/agents${query}`, {
+        const response = await fetch(`${BASE_URL}/standalone/agents${query}`, {
           headers: getHeaders(),
         });
         return handleResponse(response);
       },
       create: async (data: any) => {
-        const response = await fetch(`${BASE_URL}/v3/standalone/agents`, {
+        const response = await fetch(`${BASE_URL}/standalone/agents`, {
           method: 'POST',
           headers: getHeaders(),
           body: JSON.stringify(data),
@@ -1285,13 +1291,13 @@ export const apiService = {
         return handleResponse(response);
       },
       get: async (id: string) => {
-        const response = await fetch(`${BASE_URL}/v3/standalone/agents/${id}`, {
+        const response = await fetch(`${BASE_URL}/standalone/agents/${id}`, {
           headers: getHeaders(),
         });
         return handleResponse(response);
       },
       update: async (id: string, data: any) => {
-        const response = await fetch(`${BASE_URL}/v3/standalone/agents/${id}`, {
+        const response = await fetch(`${BASE_URL}/standalone/agents/${id}`, {
           method: 'PUT',
           headers: getHeaders(),
           body: JSON.stringify(data),
@@ -1299,7 +1305,7 @@ export const apiService = {
         return handleResponse(response);
       },
       patch: async (id: string, data: any) => {
-        const response = await fetch(`${BASE_URL}/v3/standalone/agents/${id}`, {
+        const response = await fetch(`${BASE_URL}/standalone/agents/${id}`, {
           method: 'PATCH',
           headers: getHeaders(),
           body: JSON.stringify(data),
@@ -1307,28 +1313,28 @@ export const apiService = {
         return handleResponse(response);
       },
       delete: async (id: string) => {
-        const response = await fetch(`${BASE_URL}/v3/standalone/agents/${id}`, {
+        const response = await fetch(`${BASE_URL}/standalone/agents/${id}`, {
           method: 'DELETE',
           headers: getHeaders(),
         });
         return handleResponse(response);
       },
       publish: async (id: string) => {
-        const response = await fetch(`${BASE_URL}/v3/standalone/agents/${id}/publish`, {
+        const response = await fetch(`${BASE_URL}/standalone/agents/${id}/publish`, {
           method: 'POST',
           headers: getHeaders(),
         });
         return handleResponse(response);
       },
       unpublish: async (id: string) => {
-        const response = await fetch(`${BASE_URL}/v3/standalone/agents/${id}/unpublish`, {
+        const response = await fetch(`${BASE_URL}/standalone/agents/${id}/unpublish`, {
           method: 'POST',
           headers: getHeaders(),
         });
         return handleResponse(response);
       },
       deploy: async (id: string, data?: { slug: string }) => {
-        const response = await fetch(`${BASE_URL}/v3/standalone/agents/${id}/deploy`, {
+        const response = await fetch(`${BASE_URL}/standalone/agents/${id}/deploy`, {
           method: 'POST',
           headers: getHeaders(),
           body: data ? JSON.stringify(data) : undefined,
@@ -1336,20 +1342,20 @@ export const apiService = {
         return handleResponse(response);
       },
       undeploy: async (id: string) => {
-        const response = await fetch(`${BASE_URL}/v3/standalone/agents/${id}/undeploy`, {
+        const response = await fetch(`${BASE_URL}/standalone/agents/${id}/undeploy`, {
           method: 'POST',
           headers: getHeaders(),
         });
         return handleResponse(response);
       },
       getDeployment: async (id: string) => {
-        const response = await fetch(`${BASE_URL}/v3/standalone/agents/${id}/deployment`, {
+        const response = await fetch(`${BASE_URL}/standalone/agents/${id}/deployment`, {
           headers: getHeaders(),
         });
         return handleResponse(response);
       },
       cloneFromBlueprint: async (data: { blueprint_id: string, name?: string }) => {
-        const response = await fetch(`${BASE_URL}/v3/standalone/agents/clone-from-blueprint`, {
+        const response = await fetch(`${BASE_URL}/standalone/agents/clone-from-blueprint`, {
           method: 'POST',
           headers: getHeaders(),
           body: JSON.stringify(data),
@@ -1357,13 +1363,13 @@ export const apiService = {
         return handleResponse(response);
       },
       getVersions: async (id: string) => {
-        const response = await fetch(`${BASE_URL}/v3/standalone/agents/${id}/versions`, {
+        const response = await fetch(`${BASE_URL}/standalone/agents/${id}/versions`, {
           headers: getHeaders(),
         });
         return handleResponse(response);
       },
       generate: async (data: { description: string; model?: string }) => {
-        const response = await fetch(`${BASE_URL}/v3/standalone/agents/generate`, {
+        const response = await fetch(`${BASE_URL}/standalone/agents/generate`, {
           method: 'POST',
           headers: getHeaders(),
           body: JSON.stringify(data),
@@ -1371,7 +1377,7 @@ export const apiService = {
         return handleResponse(response);
       },
       generateAndSave: async (data: { description: string; model?: string; save_suggestions?: boolean }) => {
-        const response = await fetch(`${BASE_URL}/v3/standalone/agents/generate-and-save`, {
+        const response = await fetch(`${BASE_URL}/standalone/agents/generate-and-save`, {
           method: 'POST',
           headers: getHeaders(),
           body: JSON.stringify(data),
@@ -1379,7 +1385,7 @@ export const apiService = {
         return handleResponse(response);
       },
       testChat: async (id: string, data: { message: string, session_id?: string | null }) => {
-        const response = await fetch(`${BASE_URL}/v3/standalone/agents/${id}/chat`, {
+        const response = await fetch(`${BASE_URL}/standalone/agents/${id}/chat`, {
           method: 'POST',
           headers: getHeaders(),
           body: JSON.stringify(data),
@@ -1389,7 +1395,7 @@ export const apiService = {
       kb: {
         list: async (id: string, params?: any) => {
           const query = params ? `?${new URLSearchParams(params).toString()}` : '';
-          const response = await fetch(`${BASE_URL}/v3/standalone/agents/${id}/kb${query}`, {
+          const response = await fetch(`${BASE_URL}/standalone/agents/${id}/kb${query}`, {
             headers: getHeaders(),
           });
           return handleResponse(response);
@@ -1397,7 +1403,7 @@ export const apiService = {
         uploadFile: async (id: string, file: File) => {
           const formData = new FormData();
           formData.append('file', file);
-          const response = await fetch(`${BASE_URL}/v3/standalone/agents/${id}/kb/file`, {
+          const response = await fetch(`${BASE_URL}/standalone/agents/${id}/kb/file`, {
             method: 'POST',
             headers: getHeaders(false),
             body: formData,
@@ -1405,7 +1411,7 @@ export const apiService = {
           return handleResponse(response);
         },
         addUrl: async (id: string, data: { url: string; title: string }) => {
-          const response = await fetch(`${BASE_URL}/v3/standalone/agents/${id}/kb/url`, {
+          const response = await fetch(`${BASE_URL}/standalone/agents/${id}/kb/url`, {
             method: 'POST',
             headers: getHeaders(),
             body: JSON.stringify(data),
@@ -1413,7 +1419,7 @@ export const apiService = {
           return handleResponse(response);
         },
         addText: async (id: string, data: { title: string; text: string }) => {
-          const response = await fetch(`${BASE_URL}/v3/standalone/agents/${id}/kb/text`, {
+          const response = await fetch(`${BASE_URL}/standalone/agents/${id}/kb/text`, {
             method: 'POST',
             headers: getHeaders(),
             body: JSON.stringify(data),
@@ -1421,7 +1427,7 @@ export const apiService = {
           return handleResponse(response);
         },
         addQa: async (id: string, data: { title: string; pairs: Array<{ q: string; a: string }> }) => {
-          const response = await fetch(`${BASE_URL}/v3/standalone/agents/${id}/kb/qa`, {
+          const response = await fetch(`${BASE_URL}/standalone/agents/${id}/kb/qa`, {
             method: 'POST',
             headers: getHeaders(),
             body: JSON.stringify(data),
@@ -1429,13 +1435,13 @@ export const apiService = {
           return handleResponse(response);
         },
         getSource: async (id: string, sourceId: string) => {
-          const response = await fetch(`${BASE_URL}/v3/standalone/agents/${id}/kb/${sourceId}`, {
+          const response = await fetch(`${BASE_URL}/standalone/agents/${id}/kb/${sourceId}`, {
             headers: getHeaders(),
           });
           return handleResponse(response);
         },
         updateSource: async (id: string, sourceId: string, data: any) => {
-          const response = await fetch(`${BASE_URL}/v3/standalone/agents/${id}/kb/${sourceId}`, {
+          const response = await fetch(`${BASE_URL}/standalone/agents/${id}/kb/${sourceId}`, {
             method: 'PUT',
             headers: getHeaders(),
             body: JSON.stringify(data),
@@ -1443,14 +1449,14 @@ export const apiService = {
           return handleResponse(response);
         },
         deleteSource: async (id: string, sourceId: string) => {
-          const response = await fetch(`${BASE_URL}/v3/standalone/agents/${id}/kb/${sourceId}`, {
+          const response = await fetch(`${BASE_URL}/standalone/agents/${id}/kb/${sourceId}`, {
             method: 'DELETE',
             headers: getHeaders(),
           });
           return handleResponse(response);
         },
         reprocessSource: async (id: string, sourceId: string) => {
-          const response = await fetch(`${BASE_URL}/v3/standalone/agents/${id}/kb/${sourceId}/reprocess`, {
+          const response = await fetch(`${BASE_URL}/standalone/agents/${id}/kb/${sourceId}/reprocess`, {
             method: 'POST',
             headers: getHeaders(),
           });
@@ -1460,13 +1466,13 @@ export const apiService = {
       actions: {
         list: async (id: string, params?: { enabled?: boolean }) => {
           const query = params ? `?${new URLSearchParams(params as any).toString()}` : '';
-          const response = await fetch(`${BASE_URL}/v3/standalone/agents/${id}/actions${query}`, {
+          const response = await fetch(`${BASE_URL}/standalone/agents/${id}/actions${query}`, {
             headers: getHeaders(),
           });
           return handleResponse(response);
         },
         create: async (id: string, data: any) => {
-          const response = await fetch(`${BASE_URL}/v3/standalone/agents/${id}/actions`, {
+          const response = await fetch(`${BASE_URL}/standalone/agents/${id}/actions`, {
             method: 'POST',
             headers: getHeaders(),
             body: JSON.stringify(data),
@@ -1474,13 +1480,13 @@ export const apiService = {
           return handleResponse(response);
         },
         get: async (id: string, actionId: string) => {
-          const response = await fetch(`${BASE_URL}/v3/standalone/agents/${id}/actions/${actionId}`, {
+          const response = await fetch(`${BASE_URL}/standalone/agents/${id}/actions/${actionId}`, {
             headers: getHeaders(),
           });
           return handleResponse(response);
         },
         update: async (id: string, actionId: string, data: any) => {
-          const response = await fetch(`${BASE_URL}/v3/standalone/agents/${id}/actions/${actionId}`, {
+          const response = await fetch(`${BASE_URL}/standalone/agents/${id}/actions/${actionId}`, {
             method: 'PUT',
             headers: getHeaders(),
             body: JSON.stringify(data),
@@ -1488,14 +1494,14 @@ export const apiService = {
           return handleResponse(response);
         },
         toggle: async (id: string, actionId: string) => {
-          const response = await fetch(`${BASE_URL}/v3/standalone/agents/${id}/actions/${actionId}/toggle`, {
+          const response = await fetch(`${BASE_URL}/standalone/agents/${id}/actions/${actionId}/toggle`, {
             method: 'PATCH',
             headers: getHeaders(),
           });
           return handleResponse(response);
         },
         delete: async (id: string, actionId: string) => {
-          const response = await fetch(`${BASE_URL}/v3/standalone/agents/${id}/actions/${actionId}`, {
+          const response = await fetch(`${BASE_URL}/standalone/agents/${id}/actions/${actionId}`, {
             method: 'DELETE',
             headers: getHeaders(),
           });
@@ -1504,13 +1510,13 @@ export const apiService = {
       },
       tools: {
         list: async (id: string) => {
-          const response = await fetch(`${BASE_URL}/v3/standalone/agents/${id}/tools`, {
+          const response = await fetch(`${BASE_URL}/standalone/agents/${id}/tools`, {
             headers: getHeaders(),
           });
           return handleResponse(response);
         },
         attach: async (id: string, data: any) => {
-          const response = await fetch(`${BASE_URL}/v3/standalone/agents/${id}/tools`, {
+          const response = await fetch(`${BASE_URL}/standalone/agents/${id}/tools`, {
             method: 'POST',
             headers: getHeaders(),
             body: JSON.stringify(data),
@@ -1518,13 +1524,13 @@ export const apiService = {
           return handleResponse(response);
         },
         get: async (id: string, toolId: string) => {
-          const response = await fetch(`${BASE_URL}/v3/standalone/agents/${id}/tools/${toolId}`, {
+          const response = await fetch(`${BASE_URL}/standalone/agents/${id}/tools/${toolId}`, {
             headers: getHeaders(),
           });
           return handleResponse(response);
         },
         update: async (id: string, toolId: string, data: any) => {
-          const response = await fetch(`${BASE_URL}/v3/standalone/agents/${id}/tools/${toolId}`, {
+          const response = await fetch(`${BASE_URL}/standalone/agents/${id}/tools/${toolId}`, {
             method: 'PUT',
             headers: getHeaders(),
             body: JSON.stringify(data),
@@ -1532,14 +1538,14 @@ export const apiService = {
           return handleResponse(response);
         },
         toggle: async (id: string, toolId: string) => {
-          const response = await fetch(`${BASE_URL}/v3/standalone/agents/${id}/tools/${toolId}/toggle`, {
+          const response = await fetch(`${BASE_URL}/standalone/agents/${id}/tools/${toolId}/toggle`, {
             method: 'PATCH',
             headers: getHeaders(),
           });
           return handleResponse(response);
         },
         delete: async (id: string, toolId: string) => {
-          const response = await fetch(`${BASE_URL}/v3/standalone/agents/${id}/tools/${toolId}`, {
+          const response = await fetch(`${BASE_URL}/standalone/agents/${id}/tools/${toolId}`, {
             method: 'DELETE',
             headers: getHeaders(),
           });
@@ -1547,20 +1553,20 @@ export const apiService = {
         },
         // Test an SAP tool's connection (SAP only). Sets the tool status to connected/error.
         test: async (id: string, toolId: string) => {
-          const response = await fetch(`${BASE_URL}/v3/standalone/agents/${id}/tools/${toolId}/test`, {
+          const response = await fetch(`${BASE_URL}/standalone/agents/${id}/tools/${toolId}/test`, {
             method: 'POST',
             headers: getHeaders(),
           });
           return handleResponse(response);
         },
         getOAuthUrl: async (id: string, toolId: string, provider: 'google' | 'microsoft') => {
-          const response = await fetch(`${BASE_URL}/v3/standalone/agents/${id}/tools/${toolId}/oauth/authorize?provider=${provider}`, {
+          const response = await fetch(`${BASE_URL}/standalone/agents/${id}/tools/${toolId}/oauth/authorize?provider=${provider}`, {
             headers: getHeaders(),
           });
           return handleResponse(response);
         },
         disconnectOAuth: async (id: string, toolId: string) => {
-          const response = await fetch(`${BASE_URL}/v3/standalone/agents/${id}/tools/${toolId}/oauth`, {
+          const response = await fetch(`${BASE_URL}/standalone/agents/${id}/tools/${toolId}/oauth`, {
             method: 'DELETE',
             headers: getHeaders(),
           });
@@ -1570,19 +1576,19 @@ export const apiService = {
       conversations: {
         list: async (id: string, params?: any) => {
           const query = params ? `?${new URLSearchParams(params).toString()}` : '';
-          const response = await fetch(`${BASE_URL}/v3/standalone/agents/${id}/conversations${query}`, {
+          const response = await fetch(`${BASE_URL}/standalone/agents/${id}/conversations${query}`, {
             headers: getHeaders(),
           });
           return handleResponse(response);
         },
         get: async (id: string, sessionId: string) => {
-          const response = await fetch(`${BASE_URL}/v3/standalone/agents/${id}/conversations/${sessionId}`, {
+          const response = await fetch(`${BASE_URL}/standalone/agents/${id}/conversations/${sessionId}`, {
             headers: getHeaders(),
           });
           return handleResponse(response);
         },
         tag: async (id: string, sessionId: string, tags: string[]) => {
-          const response = await fetch(`${BASE_URL}/v3/standalone/agents/${id}/conversations/${sessionId}/tag`, {
+          const response = await fetch(`${BASE_URL}/standalone/agents/${id}/conversations/${sessionId}/tag`, {
             method: 'PATCH',
             headers: getHeaders(),
             body: JSON.stringify({ tags }),
@@ -1590,14 +1596,14 @@ export const apiService = {
           return handleResponse(response);
         },
         end: async (id: string, sessionId: string) => {
-          const response = await fetch(`${BASE_URL}/v3/standalone/agents/${id}/conversations/${sessionId}/end`, {
+          const response = await fetch(`${BASE_URL}/standalone/agents/${id}/conversations/${sessionId}/end`, {
             method: 'PATCH',
             headers: getHeaders(),
           });
           return handleResponse(response);
         },
         delete: async (id: string, sessionId: string) => {
-          const response = await fetch(`${BASE_URL}/v3/standalone/agents/${id}/conversations/${sessionId}`, {
+          const response = await fetch(`${BASE_URL}/standalone/agents/${id}/conversations/${sessionId}`, {
             method: 'DELETE',
             headers: getHeaders(),
           });
@@ -1607,14 +1613,14 @@ export const apiService = {
     },
     tools: {
       getCatalog: async () => {
-        const response = await fetch(`${BASE_URL}/v3/standalone/tools/catalog`, {
+        const response = await fetch(`${BASE_URL}/standalone/tools/catalog`, {
           headers: getHeaders(),
         });
         return handleResponse(response);
       },
       // SAP BAPI catalog — used to render the whitelist picker in the SAP tool form.
       sapBapis: async () => {
-        const response = await fetch(`${BASE_URL}/v3/standalone/tools/sap/bapis`, {
+        const response = await fetch(`${BASE_URL}/standalone/tools/sap/bapis`, {
           headers: getHeaders(),
         });
         return handleResponse(response);
@@ -1623,19 +1629,19 @@ export const apiService = {
     blueprints: {
       list: async (params?: any) => {
         const query = params ? `?${new URLSearchParams(params).toString()}` : '';
-        const response = await fetch(`${BASE_URL}/v3/standalone/blueprints${query}`, {
+        const response = await fetch(`${BASE_URL}/standalone/blueprints${query}`, {
           headers: getHeaders(),
         });
         return handleResponse(response);
       },
       listIndustries: async () => {
-        const response = await fetch(`${BASE_URL}/v3/standalone/blueprints/industries/list`, {
+        const response = await fetch(`${BASE_URL}/standalone/blueprints/industries/list`, {
           headers: getHeaders(),
         });
         return handleResponse(response);
       },
       get: async (id: string) => {
-        const response = await fetch(`${BASE_URL}/v3/standalone/blueprints/${id}`, {
+        const response = await fetch(`${BASE_URL}/standalone/blueprints/${id}`, {
           headers: getHeaders(),
         });
         return handleResponse(response);
@@ -1820,17 +1826,17 @@ export const apiService = {
   },
   adminConsole: {
     getMeta: async () => {
-      const response = await fetch(`${BASE_URL}/v4/admin/meta`, { headers: getHeaders() });
+      const response = await fetch(`${BASE_URL}/console/admin/meta`, { headers: getHeaders() });
       return handleResponse(response);
     },
     blueprints: {
       list: async (params?: any) => {
         const query = params ? `?${new URLSearchParams(params).toString()}` : '';
-        const response = await fetch(`${BASE_URL}/v4/admin/agent-blueprints${query}`, { headers: getHeaders() });
+        const response = await fetch(`${BASE_URL}/console/admin/agent-blueprints${query}`, { headers: getHeaders() });
         return handleResponse(response);
       },
       create: async (data: any) => {
-        const response = await fetch(`${BASE_URL}/v4/admin/agent-blueprints`, {
+        const response = await fetch(`${BASE_URL}/console/admin/agent-blueprints`, {
           method: 'POST',
           headers: getHeaders(),
           body: JSON.stringify(data)
@@ -1838,7 +1844,7 @@ export const apiService = {
         return handleResponse(response);
       },
       update: async (id: string, data: any) => {
-        const response = await fetch(`${BASE_URL}/v4/admin/agent-blueprints/${id}`, {
+        const response = await fetch(`${BASE_URL}/console/admin/agent-blueprints/${id}`, {
           method: 'PUT',
           headers: getHeaders(),
           body: JSON.stringify(data)
@@ -1846,7 +1852,7 @@ export const apiService = {
         return handleResponse(response);
       },
       publish: async (id: string, isPublished: boolean) => {
-        const response = await fetch(`${BASE_URL}/v4/admin/agent-blueprints/${id}/publish`, {
+        const response = await fetch(`${BASE_URL}/console/admin/agent-blueprints/${id}/publish`, {
           method: 'PATCH',
           headers: getHeaders(),
           body: JSON.stringify({ is_published: isPublished })
@@ -1854,7 +1860,7 @@ export const apiService = {
         return handleResponse(response);
       },
       delete: async (id: string) => {
-        const response = await fetch(`${BASE_URL}/v4/admin/agent-blueprints/${id}`, {
+        const response = await fetch(`${BASE_URL}/console/admin/agent-blueprints/${id}`, {
           method: 'DELETE',
           headers: getHeaders()
         });
@@ -1864,15 +1870,15 @@ export const apiService = {
     solutions: {
       list: async (params?: any) => {
         const query = params ? `?${new URLSearchParams(params).toString()}` : '';
-        const response = await fetch(`${BASE_URL}/v4/admin/solutions${query}`, { headers: getHeaders() });
+        const response = await fetch(`${BASE_URL}/console/admin/solutions${query}`, { headers: getHeaders() });
         return handleResponse(response);
       },
       get: async (id: string) => {
-        const response = await fetch(`${BASE_URL}/v4/admin/solutions/${id}`, { headers: getHeaders() });
+        const response = await fetch(`${BASE_URL}/console/admin/solutions/${id}`, { headers: getHeaders() });
         return handleResponse(response);
       },
       create: async (data: any) => {
-        const response = await fetch(`${BASE_URL}/v4/admin/solutions`, {
+        const response = await fetch(`${BASE_URL}/console/admin/solutions`, {
           method: 'POST',
           headers: getHeaders(),
           body: JSON.stringify(data)
@@ -1880,7 +1886,7 @@ export const apiService = {
         return handleResponse(response);
       },
       update: async (id: string, data: any) => {
-        const response = await fetch(`${BASE_URL}/v4/admin/solutions/${id}`, {
+        const response = await fetch(`${BASE_URL}/console/admin/solutions/${id}`, {
           method: 'PUT',
           headers: getHeaders(),
           body: JSON.stringify(data)
@@ -1888,7 +1894,7 @@ export const apiService = {
         return handleResponse(response);
       },
       publish: async (id: string, isPublished: boolean) => {
-        const response = await fetch(`${BASE_URL}/v4/admin/solutions/${id}/publish`, {
+        const response = await fetch(`${BASE_URL}/console/admin/solutions/${id}/publish`, {
           method: 'PATCH',
           headers: getHeaders(),
           body: JSON.stringify({ is_published: isPublished })
@@ -1896,7 +1902,7 @@ export const apiService = {
         return handleResponse(response);
       },
       delete: async (id: string) => {
-        const response = await fetch(`${BASE_URL}/v4/admin/solutions/${id}`, {
+        const response = await fetch(`${BASE_URL}/console/admin/solutions/${id}`, {
           method: 'DELETE',
           headers: getHeaders()
         });
@@ -1906,38 +1912,38 @@ export const apiService = {
     audit: {
       list: async (params?: any) => {
         const query = params ? `?${new URLSearchParams(params).toString()}` : '';
-        const response = await fetch(`${BASE_URL}/v4/admin/audit${query}`, { headers: getHeaders() });
+        const response = await fetch(`${BASE_URL}/console/admin/audit${query}`, { headers: getHeaders() });
         return handleResponse(response);
       }
     },
     usage: {
       modules: async () => {
-        const response = await fetch(`${BASE_URL}/v4/admin/usage/modules`, { headers: getHeaders() });
+        const response = await fetch(`${BASE_URL}/console/admin/usage/modules`, { headers: getHeaders() });
         return handleResponse(response);
       },
       summary: async (params?: any) => {
         const query = params ? `?${new URLSearchParams(params).toString()}` : '';
-        const response = await fetch(`${BASE_URL}/v4/admin/usage/summary${query}`, { headers: getHeaders() });
+        const response = await fetch(`${BASE_URL}/console/admin/usage/summary${query}`, { headers: getHeaders() });
         return handleResponse(response);
       },
       byUser: async (params?: any) => {
         const query = params ? `?${new URLSearchParams(params).toString()}` : '';
-        const response = await fetch(`${BASE_URL}/v4/admin/usage/by-user${query}`, { headers: getHeaders() });
+        const response = await fetch(`${BASE_URL}/console/admin/usage/by-user${query}`, { headers: getHeaders() });
         return handleResponse(response);
       },
       byModule: async (params?: any) => {
         const query = params ? `?${new URLSearchParams(params).toString()}` : '';
-        const response = await fetch(`${BASE_URL}/v4/admin/usage/by-module${query}`, { headers: getHeaders() });
+        const response = await fetch(`${BASE_URL}/console/admin/usage/by-module${query}`, { headers: getHeaders() });
         return handleResponse(response);
       },
       timeseries: async (params?: any) => {
         const query = params ? `?${new URLSearchParams(params).toString()}` : '';
-        const response = await fetch(`${BASE_URL}/v4/admin/usage/timeseries${query}`, { headers: getHeaders() });
+        const response = await fetch(`${BASE_URL}/console/admin/usage/timeseries${query}`, { headers: getHeaders() });
         return handleResponse(response);
       },
       user: async (userId: string, params?: any) => {
         const query = params ? `?${new URLSearchParams(params).toString()}` : '';
-        const response = await fetch(`${BASE_URL}/v4/admin/usage/user/${userId}${query}`, { headers: getHeaders() });
+        const response = await fetch(`${BASE_URL}/console/admin/usage/user/${userId}${query}`, { headers: getHeaders() });
         return handleResponse(response);
       }
     }
@@ -1945,15 +1951,15 @@ export const apiService = {
   solutions: {
     list: async (params?: any) => {
       const query = params ? `?${new URLSearchParams(params).toString()}` : '';
-      const response = await fetch(`${BASE_URL}/v4/solutions${query}`, { headers: getHeaders() });
+      const response = await fetch(`${BASE_URL}/console/solutions${query}`, { headers: getHeaders() });
       return handleResponse(response);
     },
     get: async (id: string) => {
-      const response = await fetch(`${BASE_URL}/v4/solutions/${id}`, { headers: getHeaders() });
+      const response = await fetch(`${BASE_URL}/console/solutions/${id}`, { headers: getHeaders() });
       return handleResponse(response);
     },
     instantiate: async (id: string, data?: { name: string }) => {
-      const response = await fetch(`${BASE_URL}/v4/solutions/${id}/instantiate`, {
+      const response = await fetch(`${BASE_URL}/console/solutions/${id}/instantiate`, {
         method: 'POST',
         headers: getHeaders(),
         body: data ? JSON.stringify(data) : undefined
@@ -1964,11 +1970,11 @@ export const apiService = {
   deployedAgent: {
     // Published (preview) agent — keyed by the publish share_token.
     publicInfo: async (shareToken: string) => {
-      const response = await fetch(`${BASE_URL}/v3/standalone/public/agent/${shareToken}`, { headers: getHeaders() });
+      const response = await fetch(`${BASE_URL}/standalone/public/agent/${shareToken}`, { headers: getHeaders() });
       return handleResponse(response);
     },
     publicChat: async (shareToken: string, body: { session_id?: string; message: string }) => {
-      const response = await fetch(`${BASE_URL}/v3/standalone/public/chat/${shareToken}`, {
+      const response = await fetch(`${BASE_URL}/standalone/public/chat/${shareToken}`, {
         method: 'POST',
         headers: getHeaders(),
         body: JSON.stringify(body)
@@ -1977,11 +1983,11 @@ export const apiService = {
     },
     // Deployed agent — keyed by deployment slug.
     info: async (slug: string) => {
-      const response = await fetch(`${BASE_URL}/v3/standalone/deployed/${slug}/info`, { headers: getHeaders() });
+      const response = await fetch(`${BASE_URL}/standalone/deployed/${slug}/info`, { headers: getHeaders() });
       return handleResponse(response);
     },
     chat: async (slug: string, body: { session_id?: string; message: string }) => {
-      const response = await fetch(`${BASE_URL}/v3/standalone/deployed/${slug}/chat`, {
+      const response = await fetch(`${BASE_URL}/standalone/deployed/${slug}/chat`, {
         method: 'POST',
         headers: getHeaders(),
         body: JSON.stringify(body)

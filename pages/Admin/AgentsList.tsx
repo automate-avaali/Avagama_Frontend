@@ -92,7 +92,7 @@ export const AgentsList: React.FC = () => {
     console.log('[AgentsList] handleDelete initiated for:', agentId);
     try {
       setDeletingId(agentId);
-      const response = await apiService.agents.delete(agentId);
+      const response = await apiService.agents.delete(agentId, type);
       console.log('[AgentsList] Delete response:', response);
       if (response.success || response.status === 'success') {
         toast.success('Agent deleted successfully');
